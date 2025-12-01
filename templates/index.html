@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Natural Language Database Query</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .query-card {
+            transition: all 0.3s ease;
+        }
+        .query-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+        .suggestion-item {
+            transition: all 0.2s ease;
+        }
+        .suggestion-item:hover {
+            background-color: #f3f4f6;
+            cursor: pointer;
+        }
+        .loading-spinner {
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Header -->
+    <header class="gradient-bg text-white shadow-lg">
+        <div class="container mx-auto px-4 py-6">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h1 class="text-3xl font-bold">
+                        <i class="fas fa-database mr-2"></i>
+                        Natural Language Database Query
+                    </h1>
+                    <p class="text-blue-100 mt-2">Query your database using plain English with AI-powered MCP, LLM, and RAG</p>
+                </div>
+                <div class="text-right">
+                    <div class="text-sm text-blue-100">
+                        <i class="fas fa-circle text-green-400 mr-1"></i>
+                        System Online
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="container mx-auto px-4 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Query Interface -->
+            <div class="lg:col-span-2">
+                <div class="bg-white rounded-lg shadow-lg p-6 query-card">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-6">
+                        <i class="fas fa-comments mr-2 text-blue-600"></i>
+                        Ask Your Database
+                    </h2>
+                    
+                    <!-- Query Input -->
+                    <div class="mb-6">
+                        <div class="relative">
+                            <textarea 
+                                id="queryInput" 
+                                class="w-full p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                                rows="3"
+                                placeholder="Ask your database anything in natural language...&#10;&#10;Examples:&#10;• Show me all customers from California&#10;• What's the total revenue for this month?&#10;• Find products with low stock levels&#10;• Who are our top 10 customers by order value?"
+                            ></textarea>
+                            <button 
+                                id="submitBtn" 
+                                class="absolute bottom-3 right-3 bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+                            >
+                                <i class="fas fa-paper-plane mr-1"></i>
+                                Query
+                            </button>
+                        </div>
+                        
+                        <!-- Suggestions -->
+                        <div id="suggestions" class="mt-2 hidden">
+                            <div class="text-sm text-gray-600 mb-2">Suggestions:</div>
+                            <div id="suggestionList" class="space-y-1"></div>
+                        </div>
+                    </div>
+
+                    <!-- Loading Indicator -->
+                    <div id="loadingIndicator" class="hidden text-center py-8">
+                        <div class="loading-spinner w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full mx-auto mb-4"></div>
+                        <p class="text-gray-600">Processing your query with AI...</p>
+                    </div>
+
+                    <!-- Results -->
+                    <div id="results" class="hidden">
+                        <div class="border-t pt-6">
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4">
+                                <i class="fas fa-chart-bar mr-2 text-green-600"></i>
+                                Query Results
+                            </h3>
+                            
+                            <!-- Query Info -->
+                            <div id="queryInfo" class="mb-4 p-4 bg-gray-50 rounded-lg"></div>
+                            
+                            <!-- Data Table -->
+                            <div id="dataTable" class="overflow-x-auto"></div>
+                            
+                            <!-- Error Display -->
+                            <div id="errorDisplay" class="hidden p-4 bg-red-50 border border-red-200 rounded-lg">
+                                <div class="flex items-center">
+                                    <i class="fas fa-exclamation-triangle text-red-600 mr-2"></i>
+                                    <span class="text-red-800 font-medium">Error:</span>
+                                </div>
+                                <p id="errorMessage" class="text-red-700 mt-2"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="space-y-6">
+                <!-- Database Schema -->
+                <div class="bg-white rounded-lg shadow-lg p-6 query-card">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-sitemap mr-2 text-purple-600"></i>
+                        Database Schema
+                    </h3>
+                    <div id="schemaInfo" class="text-sm text-gray-600">
+                        <div class="loading-spinner w-4 h-4 border-2 border-purple-600 border-t-transparent rounded-full"></div>
+                        Loading schema...
+                    </div>
+                </div>
+
+                <!-- Query History -->
+                <div class="bg-white rounded-lg shadow-lg p-6 query-card">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-history mr-2 text-orange-600"></i>
+                        Recent Queries
+                    </h3>
+                    <div id="queryHistory" class="space-y-2 text-sm">
+                        <div class="loading-spinner w-4 h-4 border-2 border-orange-600 border-t-transparent rounded-full"></div>
+                        Loading history...
+                    </div>
+                </div>
+
+                <!-- RAG Stats -->
+                <div class="bg-white rounded-lg shadow-lg p-6 query-card">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">
+                        <i class="fas fa-brain mr-2 text-indigo-600"></i>
+                        AI Context
+                    </h3>
+                    <div id="ragStats" class="text-sm text-gray-600">
+                        <div class="loading-spinner w-4 h-4 border-2 border-indigo-600 border-t-transparent rounded-full"></div>
+                        Loading stats...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-8 mt-12">
+        <div class="container mx-auto px-4 text-center">
+            <p class="text-gray-400">
+                Powered by MCP (Model Context Protocol), LLM, and RAG (Retrieval-Augmented Generation)
+            </p>
+            <div class="mt-4 space-x-6">
+                <a href="/api/health" class="text-blue-400 hover:text-blue-300">
+                    <i class="fas fa-heartbeat mr-1"></i>
+                    Health Check
+                </a>
+                <a href="/docs" class="text-blue-400 hover:text-blue-300">
+                    <i class="fas fa-book mr-1"></i>
+                    API Docs
+                </a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        let sessionId = null;
+        let currentSuggestions = [];
+
+        // Initialize the application
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeApp();
+            setupEventListeners();
+        });
+
+        function initializeApp() {
+            loadSchemaInfo();
+            loadQueryHistory();
+            loadRAGStats();
+        }
+
+        function setupEventListeners() {
+            const queryInput = document.getElementById('queryInput');
+            const submitBtn = document.getElementById('submitBtn');
+
+            // Submit query
+            submitBtn.addEventListener('click', submitQuery);
+            queryInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && e.ctrlKey) {
+                    submitQuery();
+                }
+            });
+
+            // Auto-suggestions
+            let suggestionTimeout;
+            queryInput.addEventListener('input', function() {
+                clearTimeout(suggestionTimeout);
+                const query = this.value.trim();
+                
+                if (query.length > 2) {
+                    suggestionTimeout = setTimeout(() => {
+                        getSuggestions(query);
+                    }, 500);
+                } else {
+                    hideSuggestions();
+                }
+            });
+
+            // Handle suggestion clicks
+            document.addEventListener('click', function(e) {
+                if (e.target.classList.contains('suggestion-item')) {
+                    queryInput.value = e.target.textContent;
+                    hideSuggestions();
+                    queryInput.focus();
+                }
+            });
+        }
+
+        async function submitQuery() {
+            const queryInput = document.getElementById('queryInput');
+            const query = queryInput.value.trim();
+            
+            if (!query) {
+                alert('Please enter a query');
+                return;
+            }
+
+            showLoading();
+            hideResults();
+
+            try {
+                const response = await fetch('/api/query', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        query: query,
+                        session_id: sessionId
+                    })
+                });
+
+                const result = await response.json();
+                displayResults(result);
+                
+                // Update session ID
+                if (!sessionId) {
+                    sessionId = result.session_id;
+                }
+
+                // Reload history
+                loadQueryHistory();
+
+            } catch (error) {
+                displayError('Failed to process query: ' + error.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function displayResults(result) {
+            const resultsDiv = document.getElementById('results');
+            const queryInfoDiv = document.getElementById('queryInfo');
+            const dataTableDiv = document.getElementById('dataTable');
+            const errorDisplayDiv = document.getElementById('errorDisplay');
+
+            // Show results section
+            resultsDiv.classList.remove('hidden');
+
+            if (result.success) {
+                // Display query information
+                queryInfoDiv.innerHTML = `
+                    <div class="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                            <span class="font-medium text-gray-700">SQL Query:</span>
+                            <code class="block mt-1 p-2 bg-gray-100 rounded text-xs overflow-x-auto">${result.sql_query}</code>
+                        </div>
+                        <div>
+                            <span class="font-medium text-gray-700">Query Type:</span>
+                            <span class="ml-2 px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs">${result.query_type}</span>
+                        </div>
+                        <div>
+                            <span class="font-medium text-gray-700">Execution Time:</span>
+                            <span class="ml-2">${result.execution_time?.toFixed(3)}s</span>
+                        </div>
+                        <div>
+                            <span class="font-medium text-gray-700">Rows Returned:</span>
+                            <span class="ml-2">${result.row_count || 0}</span>
+                        </div>
+                    </div>
+                `;
+
+                // Display data table
+                if (result.data && result.data.length > 0) {
+                    const columns = Object.keys(result.data[0]);
+                    let tableHTML = `
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full bg-white border border-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        ${columns.map(col => `<th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">${col}</th>`).join('')}
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-200">
+                    `;
+                    
+                    result.data.forEach(row => {
+                        tableHTML += '<tr>';
+                        columns.forEach(col => {
+                            tableHTML += `<td class="px-4 py-2 text-sm text-gray-900">${row[col] || ''}</td>`;
+                        });
+                        tableHTML += '</tr>';
+                    });
+                    
+                    tableHTML += '</tbody></table></div>';
+                    dataTableDiv.innerHTML = tableHTML;
+                } else {
+                    dataTableDiv.innerHTML = '<p class="text-gray-500 text-center py-4">No data returned</p>';
+                }
+
+                // Hide error display
+                errorDisplayDiv.classList.add('hidden');
+
+            } else {
+                // Display error
+                document.getElementById('errorMessage').textContent = result.error || 'Unknown error occurred';
+                errorDisplayDiv.classList.remove('hidden');
+                dataTableDiv.innerHTML = '';
+            }
+        }
+
+        function displayError(message) {
+            const resultsDiv = document.getElementById('results');
+            const errorDisplayDiv = document.getElementById('errorDisplay');
+            
+            resultsDiv.classList.remove('hidden');
+            document.getElementById('errorMessage').textContent = message;
+            errorDisplayDiv.classList.remove('hidden');
+        }
+
+        function showLoading() {
+            document.getElementById('loadingIndicator').classList.remove('hidden');
+            document.getElementById('submitBtn').disabled = true;
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingIndicator').classList.add('hidden');
+            document.getElementById('submitBtn').disabled = false;
+        }
+
+        function hideResults() {
+            document.getElementById('results').classList.add('hidden');
+        }
+
+        async function getSuggestions(partialQuery) {
+            try {
+                const response = await fetch('/api/suggestions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        partial_query: partialQuery
+                    })
+                });
+
+                const result = await response.json();
+                displaySuggestions(result.suggestions);
+            } catch (error) {
+                console.error('Error getting suggestions:', error);
+            }
+        }
+
+        function displaySuggestions(suggestions) {
+            const suggestionsDiv = document.getElementById('suggestions');
+            const suggestionListDiv = document.getElementById('suggestionList');
+
+            if (suggestions.length > 0) {
+                suggestionListDiv.innerHTML = suggestions.map(suggestion => 
+                    `<div class="suggestion-item p-2 text-sm text-gray-700 hover:bg-gray-100 rounded cursor-pointer">${suggestion}</div>`
+                ).join('');
+                suggestionsDiv.classList.remove('hidden');
+            } else {
+                hideSuggestions();
+            }
+        }
+
+        function hideSuggestions() {
+            document.getElementById('suggestions').classList.add('hidden');
+        }
+
+        async function loadSchemaInfo() {
+            try {
+                const response = await fetch('/api/schema');
+                const schema = await response.json();
+                
+                let schemaHTML = '';
+                if (schema.tables) {
+                    schemaHTML = `
+                        <div class="space-y-2">
+                            <div class="font-medium text-gray-700">Tables (${schema.table_count}):</div>
+                            ${schema.tables.map(table => `<div class="text-gray-600">• ${table}</div>`).join('')}
+                        </div>
+                    `;
+                } else {
+                    schemaHTML = '<div class="text-red-600">Error loading schema</div>';
+                }
+                
+                document.getElementById('schemaInfo').innerHTML = schemaHTML;
+            } catch (error) {
+                document.getElementById('schemaInfo').innerHTML = '<div class="text-red-600">Error loading schema</div>';
+            }
+        }
+
+        async function loadQueryHistory() {
+            try {
+                const response = await fetch('/api/query-history?limit=5');
+                const data = await response.json();
+                
+                let historyHTML = '';
+                if (data.history && data.history.length > 0) {
+                    historyHTML = data.history.map(log => `
+                        <div class="p-2 bg-gray-50 rounded text-xs">
+                            <div class="font-medium text-gray-700 truncate">${log.natural_query || 'SQL Query'}</div>
+                            <div class="text-gray-500 mt-1">
+                                ${log.success === 'true' ? '✓' : '✗'} ${log.result_count || 0} rows • ${log.execution_time?.toFixed(3)}s
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    historyHTML = '<div class="text-gray-500 text-center py-2">No recent queries</div>';
+                }
+                
+                document.getElementById('queryHistory').innerHTML = historyHTML;
+            } catch (error) {
+                document.getElementById('queryHistory').innerHTML = '<div class="text-red-600">Error loading history</div>';
+            }
+        }
+
+        async function loadRAGStats() {
+            try {
+                const response = await fetch('/api/rag-stats');
+                const stats = await response.json();
+                
+                let statsHTML = '';
+                if (stats.total_examples) {
+                    statsHTML = `
+                        <div class="space-y-2">
+                            <div class="font-medium text-gray-700">Context Examples: ${stats.total_examples}</div>
+                            <div class="text-xs text-gray-600">
+                                Categories: ${Object.keys(stats.categories || {}).length}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    statsHTML = '<div class="text-red-600">Error loading stats</div>';
+                }
+                
+                document.getElementById('ragStats').innerHTML = statsHTML;
+            } catch (error) {
+                document.getElementById('ragStats').innerHTML = '<div class="text-red-600">Error loading stats</div>';
+            }
+        }
+    </script>
+</body>
+</html>
